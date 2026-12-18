@@ -26,7 +26,8 @@ struct MediaFile: Identifiable, Hashable {
         let f = DateFormatter()
         f.dateFormat = "yyyyMMddHHmmss"
         f.locale = Locale(identifier: "en_US_POSIX")
-        if let d = f.date(from: created) {
+        let compact = created.replacingOccurrences(of: " ", with: "")
+        if let d = f.date(from: compact) {
             let o = DateFormatter()
             o.dateFormat = "dd.MM.yyyy HH:mm"
             return o.string(from: d)
@@ -74,7 +75,7 @@ final class WifiService: ObservableObject {
                     self.reachable = true
                     self.files = parsed
                     self.busy = false
-                    self.rawInfo = String(decoding: body.prefix(700), as: UTF8.self)
+                    self.rawInfo = parsed.isEmpty ? String(decoding: body.prefix(700), as: UTF8.self) : ""
                     self.status = parsed.isEmpty ? "На очках нет фото и видео" : "Файлов: \(parsed.count)"
                 }
                 return
@@ -250,7 +251,7 @@ final class WifiService: ObservableObject {
                 else if let v = f["size"] as? Double { size = Int(v) }
                 else if let v = f["size"] as? String { size = Int(v) ?? 0 }
                 else { size = 0 }
-                let created = f["createtimestr"] as? String ?? ""
+                let created = (f["createtimestamp"] as? String) ?? (f["createtimestr"] as? String) ?? ""
                 let type = f["type"] as? Int ?? 0
                 let mf = MediaFile(folder: folderName, name: name, sizeKiB: size, created: created, type: type)
                 if mf.isPhoto || mf.isVideo { out.append(mf) }

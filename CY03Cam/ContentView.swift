@@ -173,7 +173,7 @@ struct CameraTab: View {
                 }
                 .aspectRatio(4.0 / 3.0, contentMode: .fit)
 
-                Text("Миниатюра приходит по Bluetooth. Полные снимки и видео - во вкладке «Галерея».")
+                Text("Миниатюра приходит по Bluetooth. Снимок сохраняется на очках - полные фото и видео во вкладке «Галерея».")
                     .font(.system(size: 12))
                     .foregroundColor(.muted)
                     .multilineTextAlignment(.center)

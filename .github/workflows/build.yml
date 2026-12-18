@@ -52,5 +52,5 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release view v1.0.1 >/dev/null 2>&1 || gh release create v1.0.1 --title "CY03 Camera 1.0.1" --notes "Галерея: диагностика ответа getfilelist; фото: спиннер больше не возвращается после миниатюры."
-          gh release upload v1.0.1 CY03Cam.ipa --clobber
+          gh release view v1.0.2 >/dev/null 2>&1 || gh release create v1.0.2 --title "CY03 Camera 1.0.2" --notes "Фото сохраняется на очках (0x30) и качается в Галерею; фикс разбора createtimestamp."
+          gh release upload v1.0.2 CY03Cam.ipa --clobber
