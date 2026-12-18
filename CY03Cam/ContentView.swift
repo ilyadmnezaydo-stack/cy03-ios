@@ -620,6 +620,17 @@ struct GalleryTab: View {
                                 .font(.system(size: 12))
                                 .foregroundColor(.muted)
                         }
+                        if !wifi.rawInfo.isEmpty {
+                            Text(wifi.rawInfo)
+                                .font(.system(size: 9, design: .monospaced))
+                                .foregroundColor(.muted)
+                                .textSelection(.enabled)
+                        }
+                        if ble.wifiSSID != nil {
+                            Text("Счётчик миниатюр BLE: \(ble.thumbCount)")
+                                .font(.system(size: 11))
+                                .foregroundColor(.muted)
+                        }
                     }
                     .card()
 

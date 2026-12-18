@@ -263,10 +263,9 @@ final class GlassesBLE: NSObject, ObservableObject {
                 firmware = "BT \(p[0]).\(p[1]).\(p[2]) · ISP \(p[3]).\(p[4]).\(p[5])"
             }
         case Proto.Cmd.takePhoto:
-            if let v = p.first, v == 1 {
-                isBusyPhoto = true
-                armPhotoTimeout()
-            }
+            // Busy indicator is armed in takePhoto(); the ack can arrive late (after
+            // finishPhoto() cleared it) and must not re-arm the spinner.
+            break
         case Proto.Cmd.recordVideo:
             if let v = p.first, v == 1, !isRecording {
                 isRecording = true

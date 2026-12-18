@@ -42,6 +42,7 @@ final class WifiService: ObservableObject {
     @Published var status = ""
     @Published var progress: [String: Double] = [:]
     @Published var saved: Set<String> = []
+    @Published var rawInfo: String = ""
 
     private let hosts = ["192.168.169.1", "192.168.49.207"]
     private var activeHost: String?
@@ -53,6 +54,7 @@ final class WifiService: ObservableObject {
         status = ""
         progress = [:]
         saved = []
+        rawInfo = ""
         activeHost = nil
     }
 
@@ -72,6 +74,7 @@ final class WifiService: ObservableObject {
                     self.reachable = true
                     self.files = parsed
                     self.busy = false
+                    self.rawInfo = String(decoding: body.prefix(700), as: UTF8.self)
                     self.status = parsed.isEmpty ? "На очках нет фото и видео" : "Файлов: \(parsed.count)"
                 }
                 return
