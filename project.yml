@@ -1,0 +1,60 @@
+name: CY03Cam
+options:
+  bundleIdPrefix: com.ilyad
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGNING_ALLOWED: NO
+    CODE_SIGNING_REQUIRED: NO
+    CODE_SIGN_IDENTITY: ""
+targets:
+  CY03Cam:
+    type: application
+    platform: iOS
+    sources:
+      - path: CY03Cam
+        excludes:
+          - "Info.plist"
+    info:
+      path: CY03Cam/Info.plist
+      properties:
+        CFBundleDisplayName: "Очки CY03"
+        CFBundleShortVersionString: "1.0.0"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSBluetoothAlwaysUsageDescription: "Приложение управляет камерой очков CY03 по Bluetooth."
+        NSBluetoothPeripheralUsageDescription: "Приложение управляет камерой очков CY03 по Bluetooth."
+        NSLocalNetworkUsageDescription: "Приложение подключается к Wi-Fi точке очков для предпросмотра и скачивания файлов."
+        NSPhotoLibraryAddUsageDescription: "Приложение сохраняет снимки и видео с очков в вашу медиатеку."
+        NSPhotoLibraryUsageDescription: "Приложение сохраняет снимки и видео с очков в вашу медиатеку."
+        UIBackgroundModes:
+          - bluetooth-central
+        LSApplicationQueriesSchemes:
+          - App-Prefs
+        UIUserInterfaceStyle: Dark
+        ITSAppUsesNonExemptEncryption: false
+        UIRequiredDeviceCapabilities:
+          - bluetooth-le
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ilyad.cy03cam
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MACCATALYST: "NO"
+        GENERATE_INFOPLIST_FILE: "NO"
+        ENABLE_BITCODE: "NO"
