@@ -37,6 +37,7 @@ final class GlassesBLE: NSObject, ObservableObject {
     private var notifyOn = false
     private var fileOn = false
     private var cmdBuf: [UInt8] = []
+    private var fileBuf: [UInt8] = []
     private var photoBuf: [UInt8] = []
     private var wantScan = true
     private var reconnectWork: DispatchWorkItem?
@@ -92,6 +93,7 @@ final class GlassesBLE: NSObject, ObservableObject {
         notifyOn = false
         fileOn = false
         cmdBuf = []
+        fileBuf = []
         awaitingStoredPhoto = false
         pullTimer?.cancel()
         state = .scanning
@@ -168,12 +170,22 @@ final class GlassesBLE: NSObject, ObservableObject {
         pullTimer?.cancel()
         guard newCount > 0 else { return }
         let newest = UInt8(min(255, newCount - 1))
-        send(Proto.Cmd.pullPhoto, [newest])
+        // Protocol order: APP_PULL_THUMBNAIL_STATUS (0x37) tells the glasses which
+        // thumbnail to arm, then APP_PULL_PHOTO (0x36) streams it on AA15.
+        send(Proto.Cmd.pullThumbStatus, [newest])
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+            guard let self = self, self.isBusyPhoto else { return }
+            self.send(Proto.Cmd.pullPhoto, [newest])
+        }
         let work = DispatchWorkItem { [weak self] in
             guard let self = self else { return }
             // Some firmwares index newest-first; fall back to index 0 if nothing came.
             if self.photoBuf.isEmpty && self.isBusyPhoto {
-                self.send(Proto.Cmd.pullPhoto, [0x00])
+                self.send(Proto.Cmd.pullThumbStatus, [0x00])
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+                    guard let self = self, self.isBusyPhoto else { return }
+                    self.send(Proto.Cmd.pullPhoto, [0x00])
+                }
             }
         }
         pullTimer = work
@@ -292,8 +304,6 @@ final class GlassesBLE: NSObject, ObservableObject {
             }
         case Proto.Cmd.wifiInfo:
             if let s = Proto.ssidString(p) { acceptSSID(s) }
-        case Proto.Cmd.pullThumbStatus:
-            if let s = Proto.ssidString(p) { acceptSSID(s) }
         case Proto.Cmd.supportFunction:
             if let last = p.last { supportsLive = (last & 1) == 1 }
         case Proto.Cmd.deviceInfo:
@@ -321,8 +331,7 @@ final class GlassesBLE: NSObject, ObservableObject {
 
     // MARK: - Incoming file frames (thumbnail JPEG on AA15)
 
-    private func handleFile(_ bytes: [UInt8]) {
-        guard let f = Proto.parseFileFrame(bytes) else { return }
+    private func handleFile(_ f: Proto.Frame) {
         switch f.cmd {
         case Proto.Cmd.photoStart:
             photoBuf = []
@@ -419,6 +428,7 @@ extension GlassesBLE: CBCentralManagerDelegate {
         notifyOn = false
         fileOn = false
         cmdBuf = []
+        fileBuf = []
         if isRecording { isRecording = false }
         recordingSeconds = 0
         scheduleReconnect()
@@ -484,7 +494,9 @@ extension GlassesBLE: CBPeripheralDelegate {
             let frames = Proto.parseCommandFrames(&cmdBuf)
             for f in frames { handleCommand(f) }
         } else if characteristic.uuid == Proto.fileUUID {
-            handleFile(Array(value))
+            fileBuf.append(contentsOf: value)
+            let frames = Proto.parseFileFrames(&fileBuf)
+            for f in frames { handleFile(f) }
         }
     }
 }

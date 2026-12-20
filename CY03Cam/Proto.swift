@@ -70,12 +70,27 @@ enum Proto {
         return out
     }
 
-    /// File frame on AA15 (thumbnail / photo): 52 58 00 len | cmd payload... | 00 00 00
-    static func parseFileFrame(_ data: [UInt8]) -> Frame? {
-        guard data.count >= 9, data[0] == 0x52, data[1] == 0x58 else { return nil }
-        let cmd = data[4]
-        let payload = Array(data[5..<(data.count - 3)])
-        return Frame(cmd: cmd, payload: payload)
+    /// File frames on AA15: 52 58 len_hi len_lo | cmd payload crc | 58 52.
+    /// `len` counts cmd + payload + crc. A single notification may carry only part
+    /// of a frame (ATT MTU), so keep an accumulating buffer.
+    static func parseFileFrames(_ buf: inout [UInt8]) -> [Frame] {
+        var out: [Frame] = []
+        var i = 0
+        let n = buf.count
+        while i + 4 <= n {
+            if buf[i] != 0x52 || buf[i + 1] != 0x58 { i += 1; continue }
+            let len = Int(buf[i + 2]) << 8 | Int(buf[i + 3])
+            if len < 2 || len > 4096 { i += 2; continue }
+            let total = 4 + len + 2
+            if i + total > n { break }
+            let cmd = buf[i + 4]
+            var payload: [UInt8] = []
+            if len > 2 { payload = Array(buf[(i + 5)..<(i + 4 + len - 1)]) }
+            out.append(Frame(cmd: cmd, payload: payload))
+            i += total
+        }
+        if i > 0 { buf.removeFirst(i) }
+        return out
     }
 
     /// SSID is sent as NUL-terminated ASCII bytes, sometimes with a trailing flag byte.
