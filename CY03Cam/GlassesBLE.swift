@@ -49,11 +49,12 @@ final class GlassesBLE: NSObject, ObservableObject {
     private var recordingStartedAt: Date?
     private var photoTimeout: DispatchWorkItem?
 
-    // Stored-photo pull: TAKE_PHOTO 0x30 saves to the glasses gallery and the glasses
-    // answer with a 0x42 count push (no BLE preview is pushed automatically). We then
-    // pull the newest thumbnail by index via APP_PULL_PHOTO (0x36).
+    // Photo button = two BLE captures:
+    // 1) TAKE_PHOTO 0x31 streams a 320x180 JPEG preview on AA15 (not saved on glasses);
+    // 2) after the preview ends, TAKE_PHOTO 0x30 saves a full photo to the glasses gallery.
+    private var saveAfterPreview = false
     private var awaitingStoredPhoto = false
-    private var pullTimer: DispatchWorkItem?
+    private var saveTimeout: DispatchWorkItem?
 
     var connected: Bool { state == .connected }
 
@@ -95,7 +96,8 @@ final class GlassesBLE: NSObject, ObservableObject {
         cmdBuf = []
         fileBuf = []
         awaitingStoredPhoto = false
-        pullTimer?.cancel()
+        saveAfterPreview = false
+        saveTimeout?.cancel()
         state = .scanning
         central.scanForPeripherals(withServices: nil,
                                    options: [CBCentralManagerScanOptionAllowDuplicatesKey: false])
@@ -159,37 +161,26 @@ final class GlassesBLE: NSObject, ObservableObject {
     func takePhoto() {
         guard connected else { return }
         isBusyPhoto = true
-        awaitingStoredPhoto = true
-        // 0x30 = stored photo (saved to the glasses gallery). 0x31 only streams a
-        // 320x180 BLE preview and saves nothing, so the gallery stayed empty.
-        send(Proto.Cmd.takePhoto, [0x30])
+        photoBuf = []
+        awaitingStoredPhoto = false
+        saveAfterPreview = true
+        // 0x31 = capture + stream the low-res preview on AA15 (verified on the unit:
+        // count 0x42 does not grow, nothing is saved on the glasses).
+        send(Proto.Cmd.takePhoto, [0x31])
         armPhotoTimeout()
     }
 
-    private func requestFreshThumbnail(newCount: Int) {
-        pullTimer?.cancel()
-        guard newCount > 0 else { return }
-        let newest = UInt8(min(255, newCount - 1))
-        // Protocol order: APP_PULL_THUMBNAIL_STATUS (0x37) tells the glasses which
-        // thumbnail to arm, then APP_PULL_PHOTO (0x36) streams it on AA15.
-        send(Proto.Cmd.pullThumbStatus, [newest])
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
-            guard let self = self, self.isBusyPhoto else { return }
-            self.send(Proto.Cmd.pullPhoto, [newest])
-        }
+    private func requestStoredPhoto() {
+        saveAfterPreview = false
+        awaitingStoredPhoto = true
+        // 0x30 = capture + save to the glasses gallery; glasses push 0x42 with count+1.
+        send(Proto.Cmd.takePhoto, [0x30])
+        saveTimeout?.cancel()
         let work = DispatchWorkItem { [weak self] in
-            guard let self = self else { return }
-            // Some firmwares index newest-first; fall back to index 0 if nothing came.
-            if self.photoBuf.isEmpty && self.isBusyPhoto {
-                self.send(Proto.Cmd.pullThumbStatus, [0x00])
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
-                    guard let self = self, self.isBusyPhoto else { return }
-                    self.send(Proto.Cmd.pullPhoto, [0x00])
-                }
-            }
+            self?.awaitingStoredPhoto = false
         }
-        pullTimer = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5, execute: work)
+        saveTimeout = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6.0, execute: work)
     }
 
     func toggleRecording() {
@@ -204,12 +195,13 @@ final class GlassesBLE: NSObject, ObservableObject {
     private func armPhotoTimeout() {
         photoTimeout?.cancel()
         let work = DispatchWorkItem { [weak self] in
-            self?.isBusyPhoto = false
-            self?.awaitingStoredPhoto = false
-            self?.pullTimer?.cancel()
+            guard let self = self else { return }
+            self.isBusyPhoto = false
+            // Preview never arrived: still take the stored photo.
+            if self.saveAfterPreview { self.requestStoredPhoto() }
         }
         photoTimeout = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 12.0, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 9.0, execute: work)
     }
 
     // MARK: - Timers
@@ -294,13 +286,11 @@ final class GlassesBLE: NSObject, ObservableObject {
         case Proto.Cmd.thumbCount:
             if p.count >= 2 {
                 let newCount = Int(p[0]) << 8 | Int(p[1])
-                let grew = newCount > thumbCount
-                thumbCount = newCount
-                if awaitingStoredPhoto && grew {
+                if newCount > thumbCount && awaitingStoredPhoto {
                     awaitingStoredPhoto = false
-                    photoTimeout?.cancel()
-                    requestFreshThumbnail(newCount: newCount)
+                    saveTimeout?.cancel()
                 }
+                thumbCount = newCount
             }
         case Proto.Cmd.wifiInfo:
             if let s = Proto.ssidString(p) { acceptSSID(s) }
@@ -360,9 +350,8 @@ final class GlassesBLE: NSObject, ObservableObject {
         if let img = UIImage(data: data) {
             previewImage = img
             isBusyPhoto = false
-            awaitingStoredPhoto = false
             photoTimeout?.cancel()
-            pullTimer?.cancel()
+            if saveAfterPreview { requestStoredPhoto() }
         }
     }
 }

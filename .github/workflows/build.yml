@@ -52,5 +52,5 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release view v1.0.3 >/dev/null 2>&1 || gh release create v1.0.3 --title "CY03 Camera 1.0.3" --notes "Миниатюра по BLE: потоковый разбор AA15 (52 58) через буфер уведомлений и запрос 0x37 перед 0x36."
-          gh release upload v1.0.3 CY03Cam.ipa --clobber
+          gh release view v1.0.4 >/dev/null 2>&1 || gh release create v1.0.4 --title "CY03 Camera 1.0.4" --notes "Фото: превью по BLE (0x31 -> AA15, потоковый разбор 52 58) + сохранение снимка на очках (0x30). Версия 1.0.4."
+          gh release upload v1.0.4 CY03Cam.ipa --clobber
